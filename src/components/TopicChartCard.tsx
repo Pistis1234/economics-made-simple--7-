@@ -132,7 +132,7 @@ export function TopicChartCard({
       aria-label={chartTitle}
       className="relative overflow-hidden rounded-3xl bg-[#031F42] p-5 sm:p-8 shadow-2xl"
     >
-      {/* Relatable Documentary Photograph Background */}
+      {/* Background Photograph */}
       <img
         src={config.image}
         alt=""
@@ -140,6 +140,7 @@ export function TopicChartCard({
         referrerPolicy="no-referrer"
         className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-50"
       />
+      {/* Dark Navy Gradient Scrim for Crisp Chart & Text Contrast */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#031F42]/92 via-[#031F42]/50 to-[#031F42]/95"
@@ -161,7 +162,7 @@ export function TopicChartCard({
           {activePoint && (
             <div className="pt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
               <span
-                className="font-display-num font-extrabold text-2xl sm:text-3xl tracking-tight drop-shadow-[0_2px_10px_rgba(3,31,66,0.9)]"
+                className="font-display-num font-extrabold text-2xl sm:text-3xl tracking-tight tabular-nums"
                 style={{color: activePoint.sliceColor ?? config.accentColor}}
               >
                 {activePoint.displayValue}
@@ -192,8 +193,8 @@ export function TopicChartCard({
         </button>
       </div>
 
-      {/* Middle: Interactive Chart Area (Line, Pie, or Bar) */}
-      <div className="relative z-10 mt-6 mb-4">
+      {/* Middle: Interactive Chart Stage (Line, Pie, or Bar) */}
+      <div className="relative z-10 mt-6 mb-4 rounded-2xl bg-[#031F42]/45 backdrop-blur-[2px] p-4 sm:p-6">
         {config.chartType === 'pie' ? (
           (() => {
             const total = values.reduce((sum, v) => sum + Math.max(0, v), 0) || 1;
@@ -211,22 +212,39 @@ export function TopicChartCard({
             });
 
             return (
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-10 py-2">
-                <div className="relative w-48 h-48 sm:w-52 sm:h-52 shrink-0 flex items-center justify-center">
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-10 py-1">
+                <div className="relative w-52 h-52 sm:w-56 sm:h-56 shrink-0 flex items-center justify-center">
                   <svg
                     viewBox="0 0 220 220"
                     className="w-full h-full overflow-visible"
                     role="img"
                     aria-label={chartTitle}
                   >
+                    <circle
+                      cx={110}
+                      cy={110}
+                      r={100}
+                      fill="none"
+                      stroke="rgba(133,199,242,0.22)"
+                      strokeWidth="1.25"
+                      strokeDasharray="3 5"
+                    />
+                    <circle
+                      cx={110}
+                      cy={110}
+                      r={51}
+                      fill="#031F42"
+                      stroke="rgba(133,199,242,0.22)"
+                      strokeWidth="1.25"
+                    />
                     {slices.map((s) => {
                       const isActive = s.idx === selectedIndex;
-                      const gap = slices.length > 1 ? 1.6 : 0;
+                      const gap = slices.length > 1 ? 1.5 : 0;
                       const d = describeDonutSlice(
                         110,
                         110,
-                        isActive ? 92 : 84,
-                        50,
+                        isActive ? 92 : 85,
+                        54,
                         s.startDeg + gap,
                         s.endDeg - gap
                       );
@@ -240,15 +258,10 @@ export function TopicChartCard({
                           d={d}
                           fill={s.color}
                           fillOpacity={isActive ? 1 : 0.72}
-                          stroke="#031F42"
+                          stroke="#052C5A"
                           strokeWidth="2"
                           onClick={() => setSelectedIndex(s.idx)}
-                          className="cursor-pointer transition-all duration-300"
-                          style={{
-                            filter: isActive
-                              ? `drop-shadow(0 0 14px ${s.color}99)`
-                              : undefined,
-                          }}
+                          className="cursor-pointer transition-all duration-200"
                         >
                           <title>
                             {ptLabel}: {s.pt.displayValue} ({s.pct}%)
@@ -259,11 +272,11 @@ export function TopicChartCard({
                   </svg>
 
                   {/* Center Readout */}
-                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-4">
-                    <span className="font-display-num font-extrabold text-lg sm:text-xl text-white leading-none">
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+                    <span className="font-display-num font-extrabold text-lg sm:text-xl text-white leading-none tabular-nums">
                       {config.pieCenterValue ?? activePoint?.displayValue}
                     </span>
-                    <span className="mt-1 text-[11px] font-semibold text-[#B8D9F8]">
+                    <span className="mt-1 text-[11px] font-semibold text-[#85C7F2]">
                       {bi(
                         config.pieCenterLabel ?? '',
                         config.pieCenterLabelNy ?? config.pieCenterLabel ?? ''
@@ -286,28 +299,36 @@ export function TopicChartCard({
                         type="button"
                         onClick={() => setSelectedIndex(s.idx)}
                         aria-pressed={isActive}
-                        className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-left transition-all cursor-pointer ${
+                        className={`w-full rounded-2xl px-4 py-3 text-left transition-colors cursor-pointer ${
                           isActive
-                            ? 'bg-white/15 backdrop-blur-sm ring-1 ring-white/30'
-                            : 'bg-white/5 hover:bg-white/10'
+                            ? 'bg-[#031F42]/95 shadow-md'
+                            : 'bg-[#031F42]/55 hover:bg-[#031F42]/80'
                         }`}
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            aria-hidden="true"
-                            className="w-3 h-3 rounded-full shrink-0"
-                            style={{
-                              backgroundColor: s.color,
-                              boxShadow: isActive ? `0 0 10px ${s.color}` : undefined,
-                            }}
-                          />
-                          <span className="text-xs sm:text-sm font-semibold text-white truncate">
-                            {label}
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              aria-hidden="true"
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{backgroundColor: s.color}}
+                            />
+                            <span className="text-xs sm:text-sm font-semibold text-white truncate">
+                              {label}
+                            </span>
+                          </div>
+                          <span className="font-display-num text-xs sm:text-sm font-bold text-[#DCEBFC] shrink-0 tabular-nums">
+                            {s.pt.displayValue}
                           </span>
                         </div>
-                        <span className="font-display-num text-xs sm:text-sm font-bold text-[#DCEBFC] shrink-0">
-                          {s.pt.displayValue}
-                        </span>
+                        <div className="mt-2 h-1.5 w-full rounded-full bg-[#0A3A72] overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-300"
+                            style={{
+                              width: `${Math.max(4, s.pct)}%`,
+                              backgroundColor: s.color,
+                            }}
+                          />
+                        </div>
                       </button>
                     );
                   })}
@@ -372,11 +393,8 @@ export function TopicChartCard({
                   d={linePath}
                   fill="none"
                   stroke={config.accentColor}
-                  strokeWidth="4"
+                  strokeWidth="3.5"
                   strokeLinecap="round"
-                  style={{
-                    filter: `drop-shadow(0 0 10px ${config.accentColor})`,
-                  }}
                 />
 
                 {/* Active vertical dashed guide line */}

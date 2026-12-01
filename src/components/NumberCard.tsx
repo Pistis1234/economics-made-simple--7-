@@ -78,7 +78,7 @@ export function NumberCard({item}: NumberCardProps) {
   return (
     <article
       ref={ref}
-      className="group relative overflow-hidden rounded-3xl bg-[#031F42] p-5 sm:p-6 min-h-[340px] sm:min-h-[355px] h-full flex flex-col justify-between shadow-xl"
+      className="group relative overflow-hidden rounded-3xl bg-[#031F42] p-5 sm:p-6 min-h-[340px] sm:min-h-[355px] h-full flex flex-col justify-between shadow-xl transition-all duration-200 hover:-translate-y-0.5"
     >
       {/* Background Documentary Photograph */}
       <img
@@ -122,13 +122,13 @@ export function NumberCard({item}: NumberCardProps) {
           </button>
         </div>
 
-        <div className="font-display-num font-extrabold text-4xl sm:text-5xl tracking-tight text-white drop-shadow-[0_2px_12px_rgba(3,31,66,0.9)]">
+        <div className="font-display-num font-extrabold text-4xl sm:text-5xl tracking-tight text-white tabular-nums">
           {formattedFigure}
         </div>
       </div>
 
-      {/* Middle: Donut Pie Chart (for share indicators) or Smooth Glowing Trend Curve */}
-      <div className="relative z-10 my-1 flex items-center justify-center">
+      {/* Middle: Structured Donut Pie Diagram (for share indicators) or Trend Curve */}
+      <div className="relative z-10 my-2 rounded-2xl bg-[#031F42]/45 backdrop-blur-[2px] p-3.5">
         {typeof item.pieShare === 'number' ? (
           (() => {
             const pct = Math.max(2, Math.min(98, item.pieShare));
@@ -145,39 +145,47 @@ export function NumberCard({item}: NumberCardProps) {
             );
 
             return (
-              <div className="w-full flex items-center gap-4 py-1">
-                <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
+              <div className="w-full flex items-center gap-4">
+                <div className="relative w-[76px] h-[76px] shrink-0 flex items-center justify-center">
                   <svg
-                    viewBox="0 0 64 64"
-                    className="w-16 h-16 -rotate-90 overflow-visible"
+                    viewBox="0 0 72 72"
+                    className="w-[76px] h-[76px] -rotate-90 overflow-visible"
                     aria-hidden="true"
                   >
                     <circle
-                      cx="32"
-                      cy="32"
-                      r={r}
+                      cx="36"
+                      cy="36"
+                      r="32"
                       fill="none"
-                      stroke="rgba(255,255,255,0.16)"
+                      stroke="rgba(133,199,242,0.2)"
+                      strokeWidth="1"
+                      strokeDasharray="3 4"
+                    />
+                    <circle
+                      cx="36"
+                      cy="36"
+                      r={r}
+                      fill="#031F42"
+                      stroke="#0A3A72"
                       strokeWidth="9"
                     />
                     <circle
-                      cx="32"
-                      cy="32"
+                      cx="36"
+                      cy="36"
                       r={r}
                       fill="none"
                       stroke={strokeColor}
                       strokeWidth="9"
-                      strokeLinecap="round"
+                      strokeLinecap="butt"
                       strokeDasharray={`${dash.toFixed(2)} ${c.toFixed(2)}`}
-                      style={{filter: `drop-shadow(0 0 6px ${strokeColor})`}}
                     />
                   </svg>
-                  <span className="pointer-events-none absolute font-display-num text-[11px] font-bold text-white">
+                  <span className="pointer-events-none absolute font-display-num text-[11px] font-bold text-white tabular-nums">
                     {formattedFigure}
                   </span>
                 </div>
 
-                <div className="min-w-0 space-y-1.5 text-xs">
+                <div className="min-w-0 flex-1 space-y-2 text-xs">
                   <div className="flex items-center gap-2">
                     <span
                       aria-hidden="true"
@@ -191,9 +199,18 @@ export function NumberCard({item}: NumberCardProps) {
                   <div className="flex items-center gap-2">
                     <span
                       aria-hidden="true"
-                      className="w-2.5 h-2.5 rounded-full bg-white/25 shrink-0"
+                      className="w-2.5 h-2.5 rounded-full bg-[#85C7F2]/30 shrink-0"
                     />
                     <span className="text-[#B8D9F8] truncate">{restLabel}</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[#0A3A72] overflow-hidden">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: strokeColor,
+                      }}
+                    />
                   </div>
                 </div>
               </div>
@@ -207,7 +224,7 @@ export function NumberCard({item}: NumberCardProps) {
           >
             <defs>
               <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={strokeColor} stopOpacity="0.38" />
+                <stop offset="0%" stopColor={strokeColor} stopOpacity="0.32" />
                 <stop offset="100%" stopColor={strokeColor} stopOpacity="0" />
               </linearGradient>
             </defs>
@@ -216,21 +233,20 @@ export function NumberCard({item}: NumberCardProps) {
               d={linePath}
               fill="none"
               stroke={strokeColor}
-              strokeWidth="3"
+              strokeWidth="2.75"
               strokeLinecap="round"
-              style={{filter: `drop-shadow(0 0 8px ${strokeColor})`}}
             />
             <circle
               cx={last.x}
               cy={last.y}
-              r="6.5"
+              r="6"
               fill={strokeColor}
-              fillOpacity="0.28"
+              fillOpacity="0.24"
             />
             <circle
               cx={last.x}
               cy={last.y}
-              r="3.5"
+              r="3.25"
               fill="#FFFFFF"
               stroke={strokeColor}
               strokeWidth="2"

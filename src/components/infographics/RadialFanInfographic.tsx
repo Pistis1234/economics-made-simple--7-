@@ -180,7 +180,6 @@ export function RadialFanInfographic({
                       />
                     </>
                   )}
-
                   <div className="relative z-10 min-w-0">
                     <span className="text-[11px] sm:text-sm leading-tight sm:leading-snug block">
                       <span
@@ -210,7 +209,9 @@ export function RadialFanInfographic({
                     className={`relative z-10 font-display-num text-[10px] sm:text-xs font-bold shrink-0 tabular-nums w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center ${
                       isActive
                         ? 'bg-[#00AEEF] text-[#052C5A]'
-                        : 'bg-[#052C5A] text-white'
+                        : stepHasPhoto
+                          ? 'bg-white/15 text-white'
+                          : 'bg-[#052C5A] text-white'
                     }`}
                   >
                     {idx + 1}

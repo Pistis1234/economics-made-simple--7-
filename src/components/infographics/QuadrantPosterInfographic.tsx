@@ -95,7 +95,7 @@ export function QuadrantPosterInfographic({
               const isFlipped = !directNavigate && Boolean(flippedIds[item.id]);
               const hasPhoto = Boolean(item.image);
 
-              const cardPhotoOverlay = item.image ? (
+              const cardPhotoOverlay = hasPhoto ? (
                 <>
                   <img
                     src={item.image}
@@ -114,7 +114,6 @@ export function QuadrantPosterInfographic({
               const frontHeaderAndSummary = (
                 <>
                   {cardPhotoOverlay}
-
                   <div className="relative z-10 space-y-1.5 sm:space-y-2">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <h4
@@ -127,31 +126,15 @@ export function QuadrantPosterInfographic({
                         {item.title}
                       </h4>
                       {item.stat && (
-                        <motion.span
-                          animate={{
-                            y: [0, -3.5, 0],
-                            scale: [1, 1.05, 1],
-                            boxShadow: [
-                              '0 0 4px rgba(0, 174, 239, 0.35)',
-                              '0 0 14px rgba(0, 174, 239, 0.9)',
-                              '0 0 4px rgba(0, 174, 239, 0.35)',
-                            ],
-                          }}
-                          transition={{
-                            duration: 2,
-                            repeat: Infinity,
-                            repeatDelay: 0.7,
-                            delay: idx * 0.25,
-                            ease: 'easeInOut',
-                          }}
-                          className={`inline-flex items-center px-1.5 py-0.5 sm:px-2 rounded-md font-display-num font-bold text-[10px] sm:text-xs max-w-full ${
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md font-display-num font-bold text-[10px] sm:text-xs max-w-full tabular-nums ${
                             hasPhoto
                               ? 'bg-[#00AEEF] text-[#052C5A]'
                               : 'bg-[#052C5A] text-[#6AE4FF]'
                           }`}
                         >
                           (<AnimatedStatText text={item.stat} startOnMount />)
-                        </motion.span>
+                        </span>
                       )}
                     </div>
                     <p

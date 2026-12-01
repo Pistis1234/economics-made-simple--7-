@@ -159,9 +159,18 @@ export function Footer() {
               'Tsamba lodziyimira palokha lofotokoza za chuma. Silinalumikizidwe kapena kuvomerezedwa ndi World Bank.'
             )}
           </p>
-          <p className="shrink-0">
-            © {new Date().getFullYear()} Economics Made Simple
-          </p>
+          <div className="flex items-center gap-3 shrink-0">
+            <p>© {new Date().getFullYear()} Economics Made Simple</p>
+            <span aria-hidden="true" className="text-[#9AC6F4]/35">
+              ·
+            </span>
+            <Link
+              to="/admin"
+              className="text-[11px] text-[#9AC6F4]/60 hover:text-white transition-colors"
+            >
+              admin
+            </Link>
+          </div>
         </div>
       </div>
     </footer>
