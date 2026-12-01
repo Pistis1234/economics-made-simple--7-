@@ -205,15 +205,23 @@ export function TopicChartCard({
               const sweep = Math.max(2, share * 360);
               const startDeg = cursorDeg;
               const endDeg = cursorDeg + sweep;
+              const midDeg = (startDeg + endDeg) / 2;
               cursorDeg = endDeg;
               const pct = Math.round(share * 100);
               const color = pt.sliceColor ?? palette[idx % palette.length];
-              return {pt, idx, startDeg, endDeg, pct, color};
+              return {pt, idx, startDeg, endDeg, midDeg, pct, color};
             });
+
+            const activeSlice = slices[selectedIndex] ?? slices[0];
+            const activeSliceLabel =
+              language === 'ny' && activeSlice?.pt.labelNy
+                ? activeSlice.pt.labelNy
+                : activeSlice?.pt.label ?? '';
+            const activeSliceShortName = activeSliceLabel.replace(/\s*\([^)]*\)\s*$/, '');
 
             return (
               <div className="flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-10 py-1">
-                <div className="relative w-52 h-52 sm:w-56 sm:h-56 shrink-0 flex items-center justify-center">
+                <div className="relative w-56 h-56 sm:w-60 sm:h-60 shrink-0 flex items-center justify-center">
                   <svg
                     viewBox="0 0 220 220"
                     className="w-full h-full overflow-visible"
@@ -223,7 +231,7 @@ export function TopicChartCard({
                     <circle
                       cx={110}
                       cy={110}
-                      r={100}
+                      r={102}
                       fill="none"
                       stroke="rgba(133,199,242,0.22)"
                       strokeWidth="1.25"
@@ -232,56 +240,79 @@ export function TopicChartCard({
                     <circle
                       cx={110}
                       cy={110}
-                      r={51}
+                      r={52}
                       fill="#031F42"
-                      stroke="rgba(133,199,242,0.22)"
-                      strokeWidth="1.25"
+                      stroke={activeSlice?.color ?? 'rgba(133,199,242,0.28)'}
+                      strokeOpacity="0.65"
+                      strokeWidth="1.5"
                     />
                     {slices.map((s) => {
                       const isActive = s.idx === selectedIndex;
-                      const gap = slices.length > 1 ? 1.5 : 0;
+                      const gap = slices.length > 1 ? 1.8 : 0;
                       const d = describeDonutSlice(
                         110,
                         110,
-                        isActive ? 92 : 85,
-                        54,
+                        isActive ? 92 : 84,
+                        55,
                         s.startDeg + gap,
                         s.endDeg - gap
                       );
+                      const midRad = ((s.midDeg - 90) * Math.PI) / 180;
+                      const popOffset = isActive ? 7 : 0;
+                      const tx = Math.cos(midRad) * popOffset;
+                      const ty = Math.sin(midRad) * popOffset;
                       const ptLabel =
                         language === 'ny' && s.pt.labelNy
                           ? s.pt.labelNy
                           : s.pt.label;
                       return (
-                        <path
+                        <g
                           key={s.pt.label}
-                          d={d}
-                          fill={s.color}
-                          fillOpacity={isActive ? 1 : 0.72}
-                          stroke="#052C5A"
-                          strokeWidth="2"
-                          onClick={() => setSelectedIndex(s.idx)}
-                          className="cursor-pointer transition-all duration-200"
+                          transform={`translate(${tx.toFixed(2)}, ${ty.toFixed(2)})`}
+                          className="transition-transform duration-300 ease-out"
                         >
-                          <title>
-                            {ptLabel}: {s.pt.displayValue} ({s.pct}%)
-                          </title>
-                        </path>
+                          <path
+                            d={d}
+                            fill={s.color}
+                            fillOpacity={isActive ? 1 : 0.38}
+                            stroke={isActive ? '#FFFFFF' : '#052C5A'}
+                            strokeWidth={isActive ? 2.5 : 1.5}
+                            style={
+                              isActive
+                                ? {filter: `drop-shadow(0 0 12px ${s.color}AA)`}
+                                : undefined
+                            }
+                            onClick={() => setSelectedIndex(s.idx)}
+                            className="cursor-pointer transition-all duration-200"
+                          >
+                            <title>
+                              {ptLabel}: {s.pt.displayValue} ({s.pct}%)
+                            </title>
+                          </path>
+                        </g>
                       );
                     })}
                   </svg>
 
-                  {/* Center Readout */}
-                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-                    <span className="font-display-num font-extrabold text-lg sm:text-xl text-white leading-none tabular-nums">
-                      {config.pieCenterValue ?? activePoint?.displayValue}
+                  {/* Dynamic Center Readout Showing Selected Part */}
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-8">
+                    <span
+                      className="text-[11px] font-extrabold uppercase tracking-wide leading-tight"
+                      style={{color: activeSlice?.color ?? '#85C7F2'}}
+                    >
+                      {activeSliceShortName}
                     </span>
-                    <span className="mt-1 text-[11px] font-semibold text-[#85C7F2]">
-                      {bi(
-                        config.pieCenterLabel ?? '',
-                        config.pieCenterLabelNy ?? config.pieCenterLabel ?? ''
-                      )}
+                    <span className="mt-0.5 font-display-num font-extrabold text-lg sm:text-xl text-white leading-none tabular-nums">
+                      {activePoint?.displayValue ?? config.pieCenterValue}
                     </span>
+                    {config.pieCenterValue && (
+                      <span className="mt-1 text-[10px] font-medium text-[#9AC2EA] leading-tight">
+                        {bi(
+                          `of ${config.pieCenterValue}`,
+                          `pa ${config.pieCenterValue}`
+                        )}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -299,33 +330,59 @@ export function TopicChartCard({
                         type="button"
                         onClick={() => setSelectedIndex(s.idx)}
                         aria-pressed={isActive}
-                        className={`w-full rounded-2xl px-4 py-3 text-left transition-colors cursor-pointer ${
+                        className={`relative w-full overflow-hidden rounded-2xl px-4 py-3 text-left transition-all duration-200 cursor-pointer ${
                           isActive
-                            ? 'bg-[#031F42]/95 shadow-md'
-                            : 'bg-[#031F42]/55 hover:bg-[#031F42]/80'
+                            ? 'bg-[#0A3A72] shadow-lg scale-[1.02] opacity-100'
+                            : 'bg-[#031F42]/55 opacity-60 hover:opacity-90 hover:bg-[#031F42]/80'
                         }`}
                       >
+                        {isActive && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute left-0 top-0 bottom-0 w-1.5"
+                            style={{backgroundColor: s.color}}
+                          />
+                        )}
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span
                               aria-hidden="true"
-                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              className={`rounded-full shrink-0 transition-transform ${
+                                isActive ? 'w-3 h-3 scale-110' : 'w-2.5 h-2.5'
+                              }`}
                               style={{backgroundColor: s.color}}
                             />
-                            <span className="text-xs sm:text-sm font-semibold text-white truncate">
+                            <span
+                              className={`text-xs sm:text-sm truncate ${
+                                isActive
+                                  ? 'font-extrabold text-white'
+                                  : 'font-semibold text-[#CFE8FC]'
+                              }`}
+                            >
                               {label}
                             </span>
                           </div>
-                          <span className="font-display-num text-xs sm:text-sm font-bold text-[#DCEBFC] shrink-0 tabular-nums">
-                            {s.pt.displayValue}
-                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {isActive && (
+                              <span
+                                className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full text-[#031F42]"
+                                style={{backgroundColor: s.color}}
+                              >
+                                {bi('Selected', 'Zasankhidwa')}
+                              </span>
+                            )}
+                            <span className="font-display-num text-xs sm:text-sm font-bold text-white tabular-nums">
+                              {s.pt.displayValue}
+                            </span>
+                          </div>
                         </div>
-                        <div className="mt-2 h-1.5 w-full rounded-full bg-[#0A3A72] overflow-hidden">
+                        <div className="mt-2 h-1.5 w-full rounded-full bg-[#031F42]/80 overflow-hidden">
                           <div
                             className="h-full rounded-full transition-all duration-300"
                             style={{
                               width: `${Math.max(4, s.pct)}%`,
                               backgroundColor: s.color,
+                              opacity: isActive ? 1 : 0.65,
                             }}
                           />
                         </div>
