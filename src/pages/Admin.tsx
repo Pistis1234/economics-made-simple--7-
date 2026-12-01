@@ -20,7 +20,7 @@ import {
 import {useEffect, useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {useApp} from '../context/AppContext';
-import {supabase} from '../supabaseClient';
+import {isSupabaseConfigured, supabase} from '../supabaseClient';
 import type {
   HomepageStatItem,
   QuizOption,
@@ -84,6 +84,11 @@ export function Admin() {
 
   const [authLoading, setAuthLoading] = useState(true);
   const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [authStatus, setAuthStatus] = useState<AuthStatus>({
+    loading: true,
+    configured: true,
+    envManaged: false,
+  });
   const [emailInput, setEmailInput] = useState('');
 
   // Auth form fields (never persisted to browser storage)
@@ -119,7 +124,68 @@ export function Admin() {
   const [editingQuiz, setEditingQuiz] = useState<QuizQuestionData | null>(null);
   const [isNewQuiz, setIsNewQuiz] = useState(false);
 
-  useEffect(() => { let active = true; supabase.auth.getSession().then(({data}) => { if (!active) return; setAdminToken(data.session?.access_token ?? null); setAuthLoading(false); }); const {data: listener} = supabase.auth.onAuthStateChange((_e, session) => { if (active) setAdminToken(session?.access_token ?? null); }); return () => { active = false; listener.subscription.unsubscribe(); }; }, []);
+  useEffect(() => {
+    let active = true;
+    if (isSupabaseConfigured) {
+      supabase.auth.getSession().then(({data}) => {
+        if (!active) return;
+        setAdminToken(data.session?.access_token ?? null);
+        setAuthLoading(false);
+      });
+      const {data: listener} = supabase.auth.onAuthStateChange((_e, session) => {
+        if (active) setAdminToken(session?.access_token ?? null);
+      });
+      return () => {
+        active = false;
+        listener.subscription.unsubscribe();
+      };
+    }
+
+    const storedToken = (() => {
+      try {
+        return window.sessionStorage.getItem('ems-admin-token');
+      } catch {
+        return null;
+      }
+    })();
+
+    Promise.all([
+      fetch('/api/admin/status').then((r) => (r.ok ? r.json() : null)),
+      storedToken
+        ? fetch('/api/admin/session', {
+            headers: {Authorization: `Bearer ${storedToken}`},
+          }).then((r) => (r.ok ? r.json() : null))
+        : Promise.resolve(null),
+    ])
+      .then(([status, session]) => {
+        if (!active) return;
+        setAuthStatus({
+          loading: false,
+          configured: Boolean(status?.configured),
+          envManaged: Boolean(status?.envManaged),
+        });
+        if (session?.authenticated && storedToken) {
+          setAdminToken(storedToken);
+        } else {
+          try {
+            window.sessionStorage.removeItem('ems-admin-token');
+          } catch {
+            // ignore
+          }
+          setAdminToken(null);
+        }
+        setAuthLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setAuthStatus({loading: false, configured: false, envManaged: false});
+        setAuthLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredTopics = useMemo(
     () =>
@@ -133,7 +199,85 @@ export function Admin() {
     [quizzes, reportFilter]
   );
 
-  const handleLoginSubmit = async (e: any) => { e.preventDefault(); setAuthError(null); setAuthSubmitting(true); const {data, error} = await supabase.auth.signInWithPassword({email: emailInput.trim(), password: passcodeInput}); setAuthSubmitting(false); if (error || !data.session) { setAuthError(error?.message || 'Invalid email or password.'); return; } setAdminToken(data.session.access_token); setPasscodeInput(''); }; const handleSignOut = async () => { await supabase.auth.signOut(); setAdminToken(null); };
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthSubmitting(true);
+
+    if (isSupabaseConfigured) {
+      const {data, error} = await supabase.auth.signInWithPassword({
+        email: emailInput.trim(),
+        password: passcodeInput,
+      });
+      setAuthSubmitting(false);
+      if (error || !data.session) {
+        setAuthError(error?.message || 'Invalid email or password.');
+        return;
+      }
+      setAdminToken(data.session.access_token);
+      setPasscodeInput('');
+      return;
+    }
+
+    const isSetup = !authStatus.configured;
+    if (isSetup && passcodeInput !== confirmInput) {
+      setAuthSubmitting(false);
+      setAuthError('Passcodes do not match.');
+      return;
+    }
+
+    try {
+      const endpoint = isSetup ? '/api/admin/setup' : '/api/admin/login';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({passcode: passcodeInput}),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        token?: string;
+        error?: string;
+        envManaged?: boolean;
+      };
+      if (!res.ok || !data.token) {
+        setAuthError(data.error || 'Could not authenticate.');
+        return;
+      }
+      try {
+        window.sessionStorage.setItem('ems-admin-token', data.token);
+      } catch {
+        // ignore
+      }
+      setAuthStatus({
+        loading: false,
+        configured: true,
+        envManaged: Boolean(data.envManaged),
+      });
+      setAdminToken(data.token);
+      setPasscodeInput('');
+      setConfirmInput('');
+    } catch {
+      setAuthError('Could not reach admin authentication service.');
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (isSupabaseConfigured) {
+      await supabase.auth.signOut();
+    } else if (adminToken) {
+      await fetch('/api/admin/logout', {
+        method: 'POST',
+        headers: {Authorization: `Bearer ${adminToken}`},
+      }).catch(() => {});
+      try {
+        window.sessionStorage.removeItem('ems-admin-token');
+      } catch {
+        // ignore
+      }
+    }
+    setAdminToken(null);
+  };
 
   const persistUpdate = async (
     nextTopics: Topic[],
@@ -515,7 +659,7 @@ export function Admin() {
   }
 
   if (!adminToken) {
-    const isSetupMode = false;
+    const isSetupMode = !isSupabaseConfigured && !authStatus.configured;
     return (
       <div className="min-h-[75vh] bg-[#052C5A] flex items-center justify-center px-5 py-16">
         <div className="w-full max-w-md bg-[#031F42] rounded-3xl p-8 shadow-2xl border border-white/10 space-y-6">
@@ -539,7 +683,7 @@ export function Admin() {
 
           <p className="text-sm text-[#CFE8FC] leading-relaxed">
             {isSetupMode
-              ? 'Create an admin password for first-time setup to unlock editing for economics topics, homepage stats, and quiz questions.'
+              ? 'Create an admin password (at least 8 characters) for first-time setup to unlock editing for economics topics, homepage stats, and quiz questions.'
               : 'Enter your admin passcode to add or edit economics topics, update homepage stats, and manage quiz questions.'}
           </p>
 
@@ -553,7 +697,94 @@ export function Admin() {
             </div>
           )}
 
-          <form onSubmit={handleLoginSubmit} className="space-y-4"><div><label htmlFor="admin-email" className="block text-xs font-semibold text-[#B8D9F8] mb-1.5">Admin Email</label><input id="admin-email" type="email" value={emailInput} onChange={(e)=>setEmailInput(e.target.value)} placeholder="you@example.com" required className="w-full rounded-xl bg-[#052C5A] border border-white/15 px-4 py-3 text-sm text-white" /></div><div><label htmlFor="admin-passcode" className="block text-xs font-semibold text-[#B8D9F8] mb-1.5">Password</label><input id="admin-passcode" type="password" value={passcodeInput} onChange={(e)=>setPasscodeInput(e.target.value)} placeholder="Enter admin password" required className="w-full rounded-xl bg-[#052C5A] border border-white/15 px-4 py-3 text-sm text-white" /></div><button type="submit" disabled={authSubmitting} className="w-full rounded-full bg-[#00AEEF] hover:bg-[#33C1F5] text-[#052C5A] font-bold text-sm py-3 px-6">{authSubmitting ? "Signing in..." : "Unlock Dashboard"}</button></form>
+          <form onSubmit={handleLoginSubmit} className="space-y-4">
+            {isSupabaseConfigured && (
+              <div>
+                <label
+                  htmlFor="admin-email"
+                  className="block text-xs font-semibold text-[#B8D9F8] mb-1.5"
+                >
+                  Admin Email
+                </label>
+                <input
+                  id="admin-email"
+                  type="email"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="you@example.com"
+                  required
+                  className="w-full rounded-xl bg-[#052C5A] border border-white/15 px-4 py-3 text-sm text-white"
+                />
+              </div>
+            )}
+            <div>
+              <label
+                htmlFor="admin-passcode"
+                className="block text-xs font-semibold text-[#B8D9F8] mb-1.5"
+              >
+                {isSetupMode ? 'New Admin Passcode' : 'Password'}
+              </label>
+              <div className="relative">
+                <input
+                  id="admin-passcode"
+                  type={showPasscode ? 'text' : 'password'}
+                  value={passcodeInput}
+                  onChange={(e) => setPasscodeInput(e.target.value)}
+                  placeholder={
+                    isSetupMode
+                      ? 'Minimum 8 characters'
+                      : 'Enter admin password'
+                  }
+                  minLength={isSetupMode ? 8 : undefined}
+                  required
+                  className="w-full rounded-xl bg-[#052C5A] border border-white/15 px-4 py-3 pr-11 text-sm text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPasscode((prev) => !prev)}
+                  aria-label={showPasscode ? 'Hide passcode' : 'Show passcode'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#85C7F2] hover:text-white cursor-pointer"
+                >
+                  {showPasscode ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+            {isSetupMode && (
+              <div>
+                <label
+                  htmlFor="admin-passcode-confirm"
+                  className="block text-xs font-semibold text-[#B8D9F8] mb-1.5"
+                >
+                  Confirm Admin Passcode
+                </label>
+                <input
+                  id="admin-passcode-confirm"
+                  type={showPasscode ? 'text' : 'password'}
+                  value={confirmInput}
+                  onChange={(e) => setConfirmInput(e.target.value)}
+                  placeholder="Re-enter passcode"
+                  minLength={8}
+                  required
+                  className="w-full rounded-xl bg-[#052C5A] border border-white/15 px-4 py-3 text-sm text-white"
+                />
+              </div>
+            )}
+            <button
+              type="submit"
+              disabled={authSubmitting}
+              className="w-full rounded-full bg-[#00AEEF] hover:bg-[#33C1F5] text-[#052C5A] font-bold text-sm py-3 px-6 cursor-pointer"
+            >
+              {authSubmitting
+                ? 'Submitting...'
+                : isSetupMode
+                  ? 'Create Admin Passcode'
+                  : 'Unlock Dashboard'}
+            </button>
+          </form>
 
           <div className="pt-2 border-t border-white/10 text-center">
             <Link

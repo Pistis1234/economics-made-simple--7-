@@ -11,7 +11,7 @@ import {QUIZ_QUESTIONS} from '../data/quizzes';
 import {DEFAULT_REPORT_ID, REPORTS} from '../data/reports';
 import {TOPICS} from '../data/topics';
 import {UI_STRINGS} from '../data/translations';
-import {supabase} from '../supabaseClient';
+import {isSupabaseConfigured, supabase} from '../supabaseClient';
 import type {
   CmsContentState,
   EconomicReport,
@@ -94,31 +94,55 @@ export function AppProvider({children}: {children: React.ReactNode}) {
 
   useEffect(() => {
     let active = true;
-    supabase
-      .from('site_content')
-      .select('data, updated_at')
-      .eq('id', CMS_ROW_ID)
-      .maybeSingle()
-      .then(({data: row, error}) => {
-        if (!active || error || !row?.data) return;
-        const payload = row.data as {
-          topics?: Topic[] | null;
-          homepageStats?: HomepageStatItem[] | null;
-          quizzes?: QuizQuestionData[] | null;
-        };
-        if (Array.isArray(payload.topics)) {
-          setTopics(payload.topics);
-        }
-        if (Array.isArray(payload.homepageStats)) {
-          setHomepageStats(payload.homepageStats);
-        }
-        if (Array.isArray(payload.quizzes)) {
-          setQuizzes(payload.quizzes);
-        }
-        if (typeof row.updated_at === 'string') {
-          setContentUpdatedAt(row.updated_at);
-        }
-      });
+
+    if (isSupabaseConfigured) {
+      supabase
+        .from('site_content')
+        .select('data, updated_at')
+        .eq('id', CMS_ROW_ID)
+        .maybeSingle()
+        .then(({data: row, error}) => {
+          if (!active || error || !row?.data) return;
+          const payload = row.data as {
+            topics?: Topic[] | null;
+            homepageStats?: HomepageStatItem[] | null;
+            quizzes?: QuizQuestionData[] | null;
+          };
+          if (Array.isArray(payload.topics)) {
+            setTopics(payload.topics);
+          }
+          if (Array.isArray(payload.homepageStats)) {
+            setHomepageStats(payload.homepageStats);
+          }
+          if (Array.isArray(payload.quizzes)) {
+            setQuizzes(payload.quizzes);
+          }
+          if (typeof row.updated_at === 'string') {
+            setContentUpdatedAt(row.updated_at);
+          }
+        });
+    } else {
+      fetch('/api/content')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((payload) => {
+          if (!active || !payload) return;
+          if (Array.isArray(payload.topics)) {
+            setTopics(payload.topics);
+          }
+          if (Array.isArray(payload.homepageStats)) {
+            setHomepageStats(payload.homepageStats);
+          }
+          if (Array.isArray(payload.quizzes)) {
+            setQuizzes(payload.quizzes);
+          }
+          if (typeof payload.updatedAt === 'string') {
+            setContentUpdatedAt(payload.updatedAt);
+          }
+        })
+        .catch(() => {
+          // Keep built-in defaults if server content is unavailable
+        });
+    }
 
     return () => {
       active = false;
@@ -126,43 +150,94 @@ export function AppProvider({children}: {children: React.ReactNode}) {
   }, []);
 
   const saveCmsContent = useCallback(
-    async (nextContent: CmsContentState): Promise<CmsContentState> => {
-      const now = new Date().toISOString();
-      const {error} = await supabase.from('site_content').upsert({
-        id: CMS_ROW_ID,
-        data: {
-          topics: nextContent.topics,
-          homepageStats: nextContent.homepageStats,
-          quizzes: nextContent.quizzes,
-        },
-        updated_at: now,
-      });
+    async (
+      nextContent: CmsContentState,
+      adminToken?: string
+    ): Promise<CmsContentState> => {
+      if (isSupabaseConfigured) {
+        const now = new Date().toISOString();
+        const {error} = await supabase.from('site_content').upsert({
+          id: CMS_ROW_ID,
+          data: {
+            topics: nextContent.topics,
+            homepageStats: nextContent.homepageStats,
+            quizzes: nextContent.quizzes,
+          },
+          updated_at: now,
+        });
 
-      if (error) {
-        throw new Error(error.message || 'Could not save changes to Supabase.');
+        if (error) {
+          throw new Error(error.message || 'Could not save changes to Supabase.');
+        }
+
+        const saved: CmsContentState = {
+          ...nextContent,
+          updatedAt: now,
+        };
+        setTopics(saved.topics);
+        setHomepageStats(saved.homepageStats);
+        setQuizzes(saved.quizzes);
+        setContentUpdatedAt(now);
+        return saved;
+      }
+
+      const res = await fetch('/api/admin/content', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(adminToken ? {Authorization: `Bearer ${adminToken}`} : {}),
+        },
+        body: JSON.stringify(nextContent),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        topics?: Topic[];
+        homepageStats?: HomepageStatItem[];
+        quizzes?: QuizQuestionData[];
+        updatedAt?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not save changes.');
       }
 
       const saved: CmsContentState = {
-        ...nextContent,
-        updatedAt: now,
+        topics: Array.isArray(data.topics) ? data.topics : nextContent.topics,
+        homepageStats: Array.isArray(data.homepageStats)
+          ? data.homepageStats
+          : nextContent.homepageStats,
+        quizzes: Array.isArray(data.quizzes) ? data.quizzes : nextContent.quizzes,
+        updatedAt: data.updatedAt ?? new Date().toISOString(),
       };
       setTopics(saved.topics);
       setHomepageStats(saved.homepageStats);
       setQuizzes(saved.quizzes);
-      setContentUpdatedAt(now);
+      setContentUpdatedAt(saved.updatedAt ?? null);
       return saved;
     },
     []
   );
 
-  const resetCmsContent = useCallback(async () => {
-    const {error} = await supabase
-      .from('site_content')
-      .delete()
-      .eq('id', CMS_ROW_ID);
+  const resetCmsContent = useCallback(async (adminToken?: string) => {
+    if (isSupabaseConfigured) {
+      const {error} = await supabase
+        .from('site_content')
+        .delete()
+        .eq('id', CMS_ROW_ID);
 
-    if (error) {
-      throw new Error(error.message || 'Could not reset content.');
+      if (error) {
+        throw new Error(error.message || 'Could not reset content.');
+      }
+    } else {
+      const res = await fetch('/api/admin/reset', {
+        method: 'POST',
+        headers: {
+          ...(adminToken ? {Authorization: `Bearer ${adminToken}`} : {}),
+        },
+      });
+      const data = (await res.json().catch(() => ({}))) as {error?: string};
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not reset content.');
+      }
     }
 
     setTopics(TOPICS);
